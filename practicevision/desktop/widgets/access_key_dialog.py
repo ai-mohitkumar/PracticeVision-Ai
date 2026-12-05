@@ -212,6 +212,30 @@ class ActivationDialog(QDialog):
         self._show_key_chk.toggled.connect(self._toggle_key_visibility)
         root.addWidget(self._show_key_chk)
 
+        # Optional user sign-in inside the activation gate so users don't need a separate dashboard
+        auth_lbl = QLabel(
+            "Account Sign-In (for OCR/AI API access; Admin role opens full dashboard):"
+        )
+        auth_lbl.setProperty("class", "SubtleText")
+        auth_lbl.setWordWrap(True)
+        root.addWidget(auth_lbl)
+
+        auth_row = QHBoxLayout()
+        self._username_input = QLineEdit()
+        self._username_input.setAccessibleName("Backend Username Input")
+        self._username_input.setPlaceholderText("Username or email (optional)")
+        self._password_input = QLineEdit()
+        self._password_input.setEchoMode(QLineEdit.EchoMode.Password)
+        self._password_input.setAccessibleName("Backend Password Input")
+        self._password_input.setPlaceholderText("Password (optional)")
+        auth_row.addWidget(self._username_input)
+        auth_row.addWidget(self._password_input)
+        root.addLayout(auth_row)
+        if self._client.is_authenticated:
+            auth_lbl.setVisible(False)
+            self._username_input.setVisible(False)
+            self._password_input.setVisible(False)
+
         self._status_label = QLabel("")
         self._status_label.setProperty("class", "BadgeError")
         self._status_label.setWordWrap(True)
@@ -277,9 +301,16 @@ class ActivationDialog(QDialog):
             return exc.message
         return exc.message
 
+    def _maybe_authenticate_user(self) -> None:
+        username = self._username_input.text().strip()
+        password = self._password_input.text()
+        if username and password:
+            self._client.login(username_or_email=username, password=password)
+
     def _on_retry_saved(self) -> None:
         self._set_status("Validating saved activation session...", is_error=False)
         try:
+            self._maybe_authenticate_user()
             session = self._client.validate_activation_session(device_id=self._device_id)
         except PracticeVisionError as exc:
             self._set_status(self.format_activation_error(exc), is_error=True)
@@ -297,6 +328,7 @@ class ActivationDialog(QDialog):
 
         self._activate_btn.setEnabled(False)
         try:
+            self._maybe_authenticate_user()
             session = self._client.activate_license(
                 activation_key=key,
                 device_id=self._device_id,

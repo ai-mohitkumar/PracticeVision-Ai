@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtGui import QGuiApplication, QKeySequence, QMouseEvent, QShortcut
 from PySide6.QtWidgets import (
@@ -35,11 +37,13 @@ class AnswerOverlayWindow(QWidget):
         vm: PracticeViewModel,
         *,
         insertion_service: EditorInsertionService | None = None,
+        on_open_dashboard: Callable[[], None] | None = None,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
         self._vm = vm
         self._insertion = insertion_service or EditorInsertionService()
+        self._on_open_dashboard = on_open_dashboard
         self._drag_origin: QPoint | None = None
         self._current_copy_text: str = ""
         self._current_code_text: str = ""
@@ -105,6 +109,27 @@ class AnswerOverlayWindow(QWidget):
         header.addWidget(self._close_btn)
         root.addLayout(header)
 
+        # Action control row (Capture, MCQ, Coding, Opacity) so overlay works standalone
+        controls_row = QHBoxLayout()
+        self._capture_btn = QPushButton("Capture (Alt+S)")
+        self._capture_btn.clicked.connect(self._vm.capture_visible_screen)
+        self._mcq_btn = QPushButton("MCQ (Alt+1)")
+        self._mcq_btn.clicked.connect(lambda: self._vm.solve_practice_mode("mcq"))
+        self._coding_btn = QPushButton("Coding (Alt+2)")
+        self._coding_btn.clicked.connect(lambda: self._vm.solve_practice_mode("coding"))
+        self._admin_btn = QPushButton("Admin Dashboard")
+        self._admin_btn.setVisible(
+            bool(on_open_dashboard is not None and self._vm.service.backend_client.is_admin)
+        )
+        if on_open_dashboard is not None:
+            self._admin_btn.clicked.connect(on_open_dashboard)
+        controls_row.addWidget(self._capture_btn)
+        controls_row.addWidget(self._mcq_btn)
+        controls_row.addWidget(self._coding_btn)
+        controls_row.addWidget(self._admin_btn)
+        controls_row.addStretch()
+        root.addLayout(controls_row)
+
         # Opacity control row
         opacity_row = QHBoxLayout()
         opacity_row.addWidget(QLabel("Opacity:"))
@@ -126,9 +151,11 @@ class AnswerOverlayWindow(QWidget):
         empty_panel.setProperty("class", "OverlayPanel")
         ep_layout = QVBoxLayout(empty_panel)
         self._empty_label = QLabel(
-            "Visible practice assistant ready.\n\n"
+            "PracticeVision Assistant Active.\n\n"
             "Shortcuts:\n"
-            "• F8 — Capture authorized practice screenshot\n"
+            "• F8 / Alt+S — Capture authorized question screenshot\n"
+            "• Alt+1 — Solve MCQ question\n"
+            "• Alt+2 — Solve Coding question (all queued screenshots)\n"
             "• F9 — Show / hide overlay\n"
             "• F10 — Pause / resume processing\n"
             "• Ctrl+Shift+C — Copy answer or code\n"
@@ -190,6 +217,22 @@ class AnswerOverlayWindow(QWidget):
         root.addLayout(footer)
 
         # Overlay-scoped shortcuts (no global hooks)
+        self._sc_capture = QShortcut(QKeySequence("Alt+S"), self)
+        self._sc_capture.setContext(Qt.ShortcutContext.WindowShortcut)
+        self._sc_capture.activated.connect(self._vm.capture_visible_screen)
+
+        self._sc_f8_capture = QShortcut(QKeySequence("F8"), self)
+        self._sc_f8_capture.setContext(Qt.ShortcutContext.WindowShortcut)
+        self._sc_f8_capture.activated.connect(self._vm.capture_visible_screen)
+
+        self._sc_mcq = QShortcut(QKeySequence("Alt+1"), self)
+        self._sc_mcq.setContext(Qt.ShortcutContext.WindowShortcut)
+        self._sc_mcq.activated.connect(lambda: self._vm.solve_practice_mode("mcq"))
+
+        self._sc_coding = QShortcut(QKeySequence("Alt+2"), self)
+        self._sc_coding.setContext(Qt.ShortcutContext.WindowShortcut)
+        self._sc_coding.activated.connect(lambda: self._vm.solve_practice_mode("coding"))
+
         self._sc_hide = QShortcut(QKeySequence("F9"), self)
         self._sc_hide.setContext(Qt.ShortcutContext.WindowShortcut)
         self._sc_hide.activated.connect(self.toggle_visibility)
@@ -206,11 +249,25 @@ class AnswerOverlayWindow(QWidget):
         self._sc_copy.setContext(Qt.ShortcutContext.WindowShortcut)
         self._sc_copy.activated.connect(self.copy_displayed_content)
 
+        self._status_lbl = QLabel(
+            "Ready. Capture (Alt+S / F8), then Alt+1 (MCQ) or Alt+2 (Coding)."
+        )
+        self._status_lbl.setWordWrap(True)
+        self._status_lbl.setStyleSheet("color: #8b949e; font-size: 11px;")
+        root.addWidget(self._status_lbl)
+
         # Connect VM signals
         self._vm.state_changed.connect(self._update_state_badge)
+        self._vm.status_changed.connect(self._status_lbl.setText)
         self._vm.explanation_completed.connect(self._on_explanation_completed)
         if self._vm.current_explanation is not None:
             self._on_explanation_completed(self._vm.current_explanation, True)
+
+    def refresh_admin_controls(self) -> None:
+        """Show Admin Dashboard toggle only when authenticated user holds admin role."""
+        self._admin_btn.setVisible(
+            bool(self._on_open_dashboard is not None and self._vm.service.backend_client.is_admin)
+        )
 
     @property
     def always_on_top(self) -> bool:

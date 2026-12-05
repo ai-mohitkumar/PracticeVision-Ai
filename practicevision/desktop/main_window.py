@@ -90,7 +90,7 @@ class MainWindow(QMainWindow):
         root.addWidget(self._stack, 1)
         self.setCentralWidget(central)
 
-        self._overlay = AnswerOverlayWindow(self._vm)
+        self._overlay = AnswerOverlayWindow(self._vm, on_open_dashboard=self._open_dashboard)
 
         self._status_bar = QStatusBar()
         self.setStatusBar(self._status_bar)
@@ -176,8 +176,15 @@ class MainWindow(QMainWindow):
     def _apply_theme(self, theme: str) -> None:
         self.setStyleSheet(get_theme_stylesheet(theme))
 
+    def _open_dashboard(self) -> None:
+        """Open the main dashboard window (restricted to admin sessions)."""
+        self.show()
+        self.raise_()
+        self.activateWindow()
+
     def _show_error(self, title: str, message: str) -> None:
-        QMessageBox.warning(self, title, message)
+        parent_widget: QWidget = self if self.isVisible() else self._overlay
+        QMessageBox.warning(parent_widget, title, message)
 
     def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802
         self._overlay.close()

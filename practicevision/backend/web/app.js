@@ -145,8 +145,16 @@
   }
 
   function switchTab(tabName) {
-    if (tabName === "admin" && (!state.user || state.user.role !== "admin")) {
-      tabName = "dashboard";
+    if (!state.accessToken || !state.user) {
+      for (const view of document.querySelectorAll(".tab-view")) {
+        view.classList.add("hidden");
+        view.classList.remove("active");
+      }
+      return;
+    }
+    const isAdmin = state.user.role === "admin";
+    if (!isAdmin && tabName !== "licenses") {
+      tabName = "licenses";
     }
     state.activeTab = tabName;
     for (const btn of document.querySelectorAll(".nav-tab")) {
@@ -156,16 +164,17 @@
       view.classList.toggle("hidden", view.id !== `view-${tabName}`);
       view.classList.toggle("active", view.id === `view-${tabName}`);
     }
-    if (tabName === "admin" && state.user && state.user.role === "admin") {
+    if (tabName === "admin" && isAdmin) {
       refreshAdminConsole();
-    } else if (tabName === "analytics" && state.accessToken) {
+    } else if (tabName === "analytics" && isAdmin) {
       refreshUserAnalytics();
     }
   }
 
   function renderAuthUI() {
     const signedIn = Boolean(state.accessToken && state.user);
-    const adminBtn = el("tab-btn-admin");
+    const isAdmin = Boolean(signedIn && state.user.role === "admin");
+    const navTabs = el("nav-tabs");
     const authGate = el("auth-gate");
     const userBadge = el("nav-user-badge");
     const logoutBtn = el("btn-nav-logout");
@@ -175,14 +184,27 @@
       userBadge.textContent = `${state.user.username} (${roleTag})`;
       logoutBtn.classList.remove("hidden");
       authGate.classList.add("hidden");
-      adminBtn.classList.toggle("hidden", state.user.role !== "admin");
+      navTabs.classList.remove("hidden");
+      el("tab-btn-dashboard").classList.toggle("hidden", !isAdmin);
+      el("tab-btn-workspace").classList.toggle("hidden", !isAdmin);
+      el("tab-btn-analytics").classList.toggle("hidden", !isAdmin);
+      el("tab-btn-licenses").classList.remove("hidden");
+      el("tab-btn-admin").classList.toggle("hidden", !isAdmin);
       el("u-det-account").textContent = `${state.user.username} (${state.user.email})`;
       el("u-det-role").textContent = roleTag;
+      const targetTab = isAdmin ? state.activeTab || "dashboard" : "licenses";
+      if (el(`view-${targetTab}`).classList.contains("hidden")) {
+        switchTab(targetTab);
+      }
     } else {
       userBadge.textContent = "Guest";
       logoutBtn.classList.add("hidden");
       authGate.classList.remove("hidden");
-      adminBtn.classList.add("hidden");
+      navTabs.classList.add("hidden");
+      for (const view of document.querySelectorAll(".tab-view")) {
+        view.classList.add("hidden");
+        view.classList.remove("active");
+      }
       el("u-det-account").textContent = "Not signed in";
       el("u-det-role").textContent = "—";
     }
@@ -325,6 +347,19 @@
   async function refreshUserAnalytics() {
     if (!state.accessToken) return;
     try {
+      const isAdmin = Boolean(state.user && state.user.role === "admin");
+      if (!isAdmin) {
+        const [me, myLics] = await Promise.all([
+          apiFetch("/auth/me"),
+          apiFetch("/activation/my-licenses"),
+        ]);
+        state.user = me;
+        saveAuthSession();
+        renderAuthUI();
+        renderMyLicenses(myLics);
+        return;
+      }
+
       const [me, analytics, sessions, myLics] = await Promise.all([
         apiFetch("/auth/me"),
         apiFetch("/usage/analytics?days=14"),

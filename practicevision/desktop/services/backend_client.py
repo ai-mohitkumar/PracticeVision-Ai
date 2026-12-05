@@ -43,20 +43,25 @@ class BackendTimeoutError(PracticeVisionError):
         super().__init__(message, code="BACKEND_TIMEOUT")
 
 
-def _extract_jwt_exp(token: str) -> float | None:
-    """Decode the `exp` claim from a JWT payload without mutating secrets."""
+def _extract_jwt_claims(token: str) -> dict[str, Any]:
+    """Decode JWT payload claims without verifying signature (for client UI/expiry hints)."""
     parts = token.split(".")
     if len(parts) != 3:
-        return None
+        return {}
     payload_b64 = parts[1]
     padded = payload_b64 + "=" * (-len(payload_b64) % 4)
     try:
         raw = base64.urlsafe_b64decode(padded.encode("ascii"))
         claims = json.loads(raw.decode("utf-8"))
-        exp = claims.get("exp")
-        return float(exp) if isinstance(exp, (int, float)) else None
+        return claims if isinstance(claims, dict) else {}
     except (ValueError, TypeError, UnicodeDecodeError):
-        return None
+        return {}
+
+
+def _extract_jwt_exp(token: str) -> float | None:
+    """Decode the `exp` claim from a JWT payload without mutating secrets."""
+    exp = _extract_jwt_claims(token).get("exp")
+    return float(exp) if isinstance(exp, (int, float)) else None
 
 
 class BackendAPIClient:
@@ -85,6 +90,7 @@ class BackendAPIClient:
         self._refresh_token: str | None = None
         self._token_expires_at: float | None = None
         self._username: str | None = None
+        self._user_role: str | None = None
         if self._remember_session and self._session_store is not None:
             self.restore_persisted_session()
 
@@ -149,17 +155,21 @@ class BackendAPIClient:
         if not cleaned:
             self.clear_credentials()
             return
-        jwt_exp = _extract_jwt_exp(cleaned)
-        if jwt_exp is not None:
-            expires_at: float | None = jwt_exp
+        claims = _extract_jwt_claims(cleaned)
+        jwt_exp = claims.get("exp")
+        if isinstance(jwt_exp, (int, float)):
+            expires_at: float | None = float(jwt_exp)
         elif expires_in_seconds is not None and expires_in_seconds > 0:
             expires_at = time.time() + float(expires_in_seconds)
         else:
             expires_at = None
+        raw_role = claims.get("role")
+        jwt_role = str(raw_role).strip().lower() if isinstance(raw_role, str) and raw_role else None
 
         with self._lock:
             self._access_token = cleaned
             self._token_expires_at = expires_at
+            self._user_role = jwt_role or self._user_role
             if refresh_token is not None:
                 self._refresh_token = refresh_token.strip() or None
             if username is not None:
@@ -181,6 +191,7 @@ class BackendAPIClient:
             self._refresh_token = None
             self._token_expires_at = None
             self._username = None
+            self._user_role = None
             if self._session_store is not None:
                 self._session_store.clear()
 
@@ -211,6 +222,16 @@ class BackendAPIClient:
     def username(self) -> str | None:
         with self._lock:
             return self._username
+
+    @property
+    def user_role(self) -> str | None:
+        with self._lock:
+            return self._user_role
+
+    @property
+    def is_admin(self) -> bool:
+        with self._lock:
+            return (self._user_role or "").lower() == "admin"
 
     def logout(self) -> None:
         self.clear_credentials()

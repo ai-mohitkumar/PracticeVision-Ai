@@ -19,11 +19,11 @@
           </div>
         </div>
 
-        <nav class="nav-tabs" aria-label="Primary Navigation">
-          <button type="button" class="nav-tab active" data-tab="dashboard">Dashboard</button>
-          <button type="button" class="nav-tab" data-tab="workspace">OCR &amp; AI Workspace</button>
-          <button type="button" class="nav-tab" data-tab="analytics">Usage Analytics</button>
-          <button type="button" class="nav-tab" data-tab="licenses">License Management</button>
+        <nav id="nav-tabs" class="nav-tabs hidden" aria-label="Primary Navigation">
+          <button type="button" id="tab-btn-dashboard" class="nav-tab hidden" data-tab="dashboard">Dashboard</button>
+          <button type="button" id="tab-btn-workspace" class="nav-tab hidden" data-tab="workspace">OCR &amp; AI Workspace</button>
+          <button type="button" id="tab-btn-analytics" class="nav-tab hidden" data-tab="analytics">Usage Analytics</button>
+          <button type="button" id="tab-btn-licenses" class="nav-tab" data-tab="licenses">License Management</button>
           <button type="button" id="tab-btn-admin" class="nav-tab hidden" data-tab="admin">Admin Console</button>
         </nav>
       </div>
@@ -88,8 +88,8 @@
       </div>
     </section>
 
-    <!-- VIEW 1: USER DASHBOARD -->
-    <section id="view-dashboard" class="tab-view active">
+    <!-- VIEW 1: ADMIN USER DASHBOARD -->
+    <section id="view-dashboard" class="tab-view hidden">
       <div class="section-bar">
         <div>
           <h2>User Dashboard</h2>

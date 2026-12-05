@@ -120,6 +120,11 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Validate runtime dependencies and configuration without opening GUI.",
     )
+    parser.add_argument(
+        "--admin-dashboard",
+        action="store_true",
+        help="Open full multi-tab dashboard window (requires admin session or explicit flag).",
+    )
     args, remaining = parser.parse_known_args(argv)
 
     if args.version:
@@ -186,7 +191,12 @@ def main(argv: list[str] | None = None) -> int:
         restored_session = act_dialog.activation_session
 
     vm.set_activation_session(restored_session)
-    window.show()
+    window.overlay_window.refresh_admin_controls()
+    if client.is_admin or args.admin_dashboard:
+        window.show()
+    else:
+        # Regular users go straight from activation into the working overlay without full dashboard
+        window.overlay_window.show()
     return app.exec()
 
 
