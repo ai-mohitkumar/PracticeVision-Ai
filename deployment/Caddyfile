@@ -1,0 +1,44 @@
+# Caddy v2 Reverse Proxy Configuration for PracticeVision AI Staging / Production
+# Automates ACME TLS certificates, HTTP->HTTPS redirection, request limits, and proxy headers.
+
+{
+	email {$ACME_EMAIL:ops@practicevision.example.com}
+	servers {
+		timeouts {
+			read_body 30s
+			read_header 10s
+			write 60s
+			idle 120s
+		}
+	}
+}
+
+{$PRACTICEVISION_DOMAIN:staging.practicevision.example.com} {
+	encode gzip zstd
+
+	# Enforce upload payload limit matching FastAPI MAX_UPLOAD_SIZE_MB (10MB + multipart overhead)
+	request_body {
+		max_size 15MB
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+		-Server
+	}
+
+	# Block Swagger/OpenAPI probes externally even if a non-prod backend accidentally exposes them
+	@blocked_docs path /docs* /redoc* /openapi.json
+	respond @blocked_docs 404
+
+	reverse_proxy backend:8000 {
+		header_up X-Forwarded-Proto {scheme}
+		header_up X-Forwarded-For {remote_host}
+		transport http {
+			dial_timeout 5s
+			response_header_timeout 45s
+		}
+	}
+}

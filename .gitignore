@@ -1,0 +1,42 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.Python
+.venv/
+.venv-clean/
+venv/
+dist/
+build/
+
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+!*.env.production.example
+deployment/.env.production
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+
+# IDE & Tools
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.vscode/
+.idea/
+
+# Runtime & Local Data
+data/
+backups/
+*.dpapi
+*.dump
+*.dump.enc
+*.sha256
+*.db
+*.sqlite3
+logs/
+tmp/

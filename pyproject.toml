@@ -1,0 +1,79 @@
+[build-system]
+requires = ["setuptools>=69.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "practicevision"
+version = "0.1.0"
+description = "App-wise AI practice assistant for authorized mock tests and screenshot-based question analysis"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "pydantic>=2.10.0",
+    "pydantic-settings>=2.7.0",
+    "python-dotenv>=1.0.1",
+    "pillow>=13.0.0",
+    "numpy>=2.0.0",
+    "opencv-python-headless>=4.10.0",
+    "PySide6>=6.8.0",
+    "fastapi>=0.165.1",
+    "uvicorn[standard]>=0.34.0",
+    "httpx>=0.28.0",
+]
+
+[project.optional-dependencies]
+ocr-paddle = [
+    "paddleocr>=2.7.3",
+    "paddlepaddle>=2.6.1",
+]
+ocr-tesseract = [
+    "pytesseract>=0.3.10",
+]
+backend = [
+    "sqlalchemy>=2.0.30",
+    "alembic>=1.13.1",
+    "psycopg[binary]>=3.1.18",
+    "redis>=5.0.4",
+    "celery>=5.4.0",
+    "PyJWT>=2.8.0",
+    "bcrypt>=4.1.2",
+    "python-multipart>=0.0.9",
+    "openai>=1.30.0",
+    "huggingface-hub>=0.23.0",
+]
+dev = [
+    "pytest>=9.0.3",
+    "pytest-asyncio>=0.25.0",
+    "pytest-qt>=4.4.0",
+    "ruff>=0.8.0",
+    "mypy>=1.14.0",
+    "pip-audit>=2.10.1",
+]
+
+[tool.setuptools.packages.find]
+include = ["practicevision*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q"
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "UP", "B", "S", "ASYNC"]
+ignore = ["S101"]
+
+[tool.ruff.lint.per-file-ignores]
+"practicevision/backend/**/*.py" = ["B008"]
+"tests/**/*.py" = ["S105", "S106", "E501"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = false
+warn_return_any = true
+warn_unused_configs = true
+ignore_missing_imports = true

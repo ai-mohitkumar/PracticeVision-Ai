@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PracticeVision AI — SaaS Dashboard</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="saas-shell">
+    <!-- Top Enterprise Header -->
+    <header class="navbar">
+      <div class="nav-left">
+        <div class="brand-lockup">
+          <div class="brand-mark" aria-hidden="true">PV</div>
+          <div class="brand-copy">
+            <span class="brand-name">PracticeVision AI</span>
+            <span class="brand-tag">SaaS Platform</span>
+          </div>
+        </div>
+
+        <nav class="nav-tabs" aria-label="Primary Navigation">
+          <button type="button" class="nav-tab active" data-tab="dashboard">Dashboard</button>
+          <button type="button" class="nav-tab" data-tab="workspace">OCR &amp; AI Workspace</button>
+          <button type="button" class="nav-tab" data-tab="analytics">Usage Analytics</button>
+          <button type="button" class="nav-tab" data-tab="licenses">License Management</button>
+          <button type="button" id="tab-btn-admin" class="nav-tab hidden" data-tab="admin">Admin Console</button>
+        </nav>
+      </div>
+
+      <div class="nav-right">
+        <div class="health-strip" title="Live Service Status">
+          <span class="health-item"><i id="dot-api" class="dot dot-warn"></i><span id="status-api">API</span></span>
+          <span class="health-item"><i id="dot-db" class="dot dot-warn"></i><span id="status-db">DB</span></span>
+          <span class="health-item"><i id="dot-prov" class="dot dot-info"></i><span id="status-prov">Providers</span></span>
+        </div>
+        <span id="nav-user-badge" class="user-chip">Guest</span>
+        <button id="btn-nav-logout" type="button" class="btn btn-ghost btn-sm hidden">Logout</button>
+        <a class="btn btn-ghost btn-sm" href="/docs" target="_blank" rel="noopener">API Docs</a>
+      </div>
+    </header>
+
+    <div id="global-alert" class="banner hidden" role="status" aria-live="polite"></div>
+
+    <!-- Sign In / Register Panel (Shown when signed out or toggled) -->
+    <section id="auth-gate" class="panel auth-panel">
+      <div class="panel-head">
+        <div>
+          <h1>Welcome to PracticeVision AI</h1>
+          <p class="muted">Sign in with your PracticeVision account or register a standard user account to access OCR workflows, usage analytics, and workstation licensing.</p>
+        </div>
+      </div>
+
+      <div class="split-2">
+        <form id="login-form" class="subpanel">
+          <h3>Sign In</h3>
+          <label class="field">
+            <span>Username or Email</span>
+            <input id="login-identifier" type="text" autocomplete="username" required placeholder="dev_user or user@example.com" />
+          </label>
+          <label class="field">
+            <span>Password</span>
+            <input id="login-password" type="password" autocomplete="current-password" required placeholder="Enter password" />
+          </label>
+          <label class="check-row">
+            <input id="remember-browser" type="checkbox" />
+            <span>Keep signed in in this browser</span>
+          </label>
+          <button type="submit" class="btn btn-primary">Sign In</button>
+        </form>
+
+        <form id="register-form" class="subpanel">
+          <h3>Register Account</h3>
+          <label class="field">
+            <span>Email</span>
+            <input id="reg-email" type="email" autocomplete="email" required placeholder="student@example.com" />
+          </label>
+          <label class="field">
+            <span>Username</span>
+            <input id="reg-username" type="text" autocomplete="username" required minlength="3" maxlength="64" pattern="[a-zA-Z0-9_.-]+" placeholder="practice_user" />
+          </label>
+          <label class="field">
+            <span>Password (min 8 chars)</span>
+            <input id="reg-password" type="password" autocomplete="new-password" required minlength="8" placeholder="At least 8 characters" />
+          </label>
+          <button type="submit" class="btn btn-secondary">Create Account</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- VIEW 1: USER DASHBOARD -->
+    <section id="view-dashboard" class="tab-view active">
+      <div class="section-bar">
+        <div>
+          <h2>User Dashboard</h2>
+          <p class="muted">Your PracticeVision AI license status, OCR &amp; AI activity, and recent practice sessions.</p>
+        </div>
+        <button id="btn-refresh-dashboard" type="button" class="btn btn-secondary btn-sm">Refresh Overview</button>
+      </div>
+
+      <div class="kpi-row">
+        <div class="kpi-card">
+          <span class="kpi-label">Activation Status</span>
+          <strong id="u-kpi-act" class="kpi-value">Unbound</strong>
+          <span id="u-kpi-act-sub" class="kpi-sub">No workstation license redeemed</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">OCR Activity</span>
+          <strong id="u-kpi-ocr" class="kpi-value">0</strong>
+          <span class="kpi-sub">Screenshots processed</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">AI Explanations &amp; Verifies</span>
+          <strong id="u-kpi-ai" class="kpi-value">0</strong>
+          <span id="u-kpi-tokens-sub" class="kpi-sub">0 total tokens</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Estimated AI Cost</span>
+          <strong id="u-kpi-cost" class="kpi-value">$0.000000</strong>
+          <span id="u-kpi-prov-sub" class="kpi-sub">Providers: —</span>
+        </div>
+      </div>
+
+      <div class="split-2">
+        <div class="panel">
+          <div class="panel-head compact">
+            <h3>Provider &amp; Model Breakdown</h3>
+          </div>
+          <div class="table-scroll">
+            <table class="saas-table">
+              <thead>
+                <tr>
+                  <th>Provider</th>
+                  <th>Model</th>
+                  <th>Requests</th>
+                  <th>Tokens</th>
+                  <th>Est. Cost</th>
+                </tr>
+              </thead>
+              <tbody id="u-model-body">
+                <tr><td colspan="5" class="empty-cell">Sign in to view usage breakdown.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head compact">
+            <h3>Account &amp; License Snapshot</h3>
+          </div>
+          <div id="u-account-details" class="kv-list">
+            <div class="kv-row"><span class="muted">Account</span><span id="u-det-account">Not signed in</span></div>
+            <div class="kv-row"><span class="muted">Role</span><span id="u-det-role">—</span></div>
+            <div class="kv-row"><span class="muted">Assigned License</span><span id="u-det-lic">None</span></div>
+            <div class="kv-row"><span class="muted">Device Slots</span><span id="u-det-devices">—</span></div>
+            <div class="kv-row"><span class="muted">License Expiry</span><span id="u-det-expiry">—</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head compact">
+          <div>
+            <h3>Session History</h3>
+            <p class="muted">Privacy-safe session records (raw screenshots are never retained by default).</p>
+          </div>
+          <button id="btn-clear-sessions" type="button" class="btn btn-danger btn-sm">Clear All Sessions</button>
+        </div>
+        <div class="table-scroll">
+          <table class="saas-table">
+            <thead>
+              <tr>
+                <th>Title</th>
+                <th>Adapter</th>
+                <th>Screenshots Stored</th>
+                <th>Created</th>
+                <th>Expires</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="sessions-body">
+              <tr><td colspan="6" class="empty-cell">Sign in to view saved practice sessions.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: OCR & AI WORKSPACE -->
+    <section id="view-workspace" class="tab-view hidden">
+      <div class="section-bar">
+        <div>
+          <h2>OCR &amp; AI Workspace</h2>
+          <p class="muted">Guided 3-step pipeline: extract screenshot text, parse structured question, and run AI explanation + verification.</p>
+        </div>
+        <button id="btn-load-sample" type="button" class="btn btn-ghost btn-sm">Load Sample Question</button>
+      </div>
+
+      <div class="split-2">
+        <div class="panel">
+          <div class="panel-head compact">
+            <h3>Step 1 &amp; 2 — Screenshot OCR &amp; Parser</h3>
+            <span id="parse-status" class="badge badge-muted">Waiting</span>
+          </div>
+
+          <form id="ocr-form" class="row-wrap">
+            <label class="field grow">
+              <span>Authorized Screenshot</span>
+              <input id="ocr-file" type="file" accept=".png,.jpg,.jpeg,.bmp,.webp,image/*" />
+            </label>
+            <label class="field">
+              <span>Adapter</span>
+              <select id="adapter-select">
+                <option value="auto">Auto Detect</option>
+                <option value="generic_practice">Generic Practice</option>
+                <option value="hitbullseye_practice">Hitbullseye</option>
+                <option value="amcat_practice">AMCAT</option>
+                <option value="cocubes_practice">CoCubes</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>OCR Engine</span>
+              <select id="ocr-engine-select">
+                <option value="auto">Auto</option>
+                <option value="paddleocr">PaddleOCR</option>
+                <option value="tesseract">Tesseract</option>
+              </select>
+            </label>
+            <div class="field align-end">
+              <button id="btn-run-ocr" type="submit" class="btn btn-secondary">Extract OCR</button>
+            </div>
+          </form>
+
+          <label class="field">
+            <span>Editable Question Text</span>
+            <textarea id="question-text" rows="6" placeholder="Paste or extract question text here…"></textarea>
+          </label>
+
+          <div class="row-gap">
+            <button id="btn-parse-text" type="button" class="btn btn-primary">Parse Question</button>
+            <span id="parsed-review-badge" class="badge badge-muted hidden">Review Status</span>
+          </div>
+
+          <div id="parsed-preview" class="subpanel hidden">
+            <div class="panel-head compact">
+              <strong>Parsed Output</strong>
+              <span id="parsed-confidence-pill" class="badge badge-info">—</span>
+            </div>
+            <p id="parsed-stem" class="pre-wrap"></p>
+            <ul id="parsed-options" class="clean-list"></ul>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head compact">
+            <h3>Step 3 — AI Explanation &amp; Verification</h3>
+          </div>
+
+          <div class="row-wrap">
+            <label class="field grow">
+              <span>AI Provider</span>
+              <select id="ai-provider-select">
+                <option value="">Auto (Default: NVIDIA)</option>
+                <option value="nvidia">NVIDIA NIM</option>
+                <option value="openai">OpenAI</option>
+                <option value="gemini">Gemini</option>
+                <option value="huggingface">Hugging Face</option>
+              </select>
+            </label>
+            <label class="field grow">
+              <span>Model Override (Optional)</span>
+              <input id="ai-model-input" type="text" placeholder="Leave blank for server default" />
+            </label>
+            <label class="check-row align-end">
+              <input id="ai-force-check" type="checkbox" />
+              <span>Force low-confidence run</span>
+            </label>
+          </div>
+
+          <div class="row-gap">
+            <button id="btn-explain" type="button" class="btn btn-primary" disabled>Generate Explanation</button>
+            <button id="btn-verify" type="button" class="btn btn-secondary" disabled>Verify Solution</button>
+          </div>
+
+          <div id="explanation-panel" class="subpanel hidden">
+            <div class="panel-head compact">
+              <strong id="explain-provider-meta">Explanation</strong>
+              <span id="explain-answer-pill" class="badge badge-ok">Answer: —</span>
+            </div>
+            <div id="explain-abstention" class="banner banner-warn hidden"></div>
+            <div><span class="field-label">Key Concepts</span><div id="explain-concepts" class="chip-row"></div></div>
+            <div><span class="field-label">Explanation</span><p id="explain-text" class="pre-wrap"></p></div>
+            <div><span class="field-label">Solution Steps</span><ol id="explain-steps" class="steps-list"></ol></div>
+            <p id="explain-usage-line" class="muted small"></p>
+          </div>
+
+          <div id="verification-panel" class="subpanel hidden">
+            <div class="panel-head compact">
+              <strong>Independent Verification</strong>
+              <span id="verify-status-pill" class="badge badge-info">—</span>
+            </div>
+            <p id="verify-notes"></p>
+            <p id="verify-answer-line" class="muted small"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 3: USAGE ANALYTICS -->
+    <section id="view-analytics" class="tab-view hidden">
+      <div class="section-bar">
+        <div>
+          <h2>Usage Analytics</h2>
+          <p class="muted">Real-time backend telemetry for your OCR extractions, AI explanations, verifications, and token spend.</p>
+        </div>
+        <button id="btn-refresh-analytics" type="button" class="btn btn-secondary btn-sm">Refresh Analytics</button>
+      </div>
+
+      <div class="kpi-row">
+        <div class="kpi-card">
+          <span class="kpi-label">Total OCR Requests</span>
+          <strong id="an-ocr" class="kpi-value">0</strong>
+          <span class="kpi-sub">Screenshot extractions</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">AI Explanations / Verifies</span>
+          <strong id="an-ai" class="kpi-value">0</strong>
+          <span id="an-ai-split" class="kpi-sub">0 explain • 0 verify</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Total Tokens</span>
+          <strong id="an-tokens" class="kpi-value">0</strong>
+          <span id="an-tokens-split" class="kpi-sub">In: 0 • Out: 0</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Estimated Provider Cost</span>
+          <strong id="an-cost" class="kpi-value">$0.000000</strong>
+          <span class="kpi-sub">Calculated from real usage</span>
+        </div>
+      </div>
+
+      <div class="split-2">
+        <div class="panel">
+          <div class="panel-head compact"><h3>Daily Requests (Last 14 Days)</h3></div>
+          <div id="chart-user-daily" class="chart-host"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head compact"><h3>Token Usage Over Time</h3></div>
+          <div id="chart-user-tokens" class="chart-host"></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head compact"><h3>Provider &amp; Model Consumption</h3></div>
+        <div id="chart-user-providers" class="bar-list"></div>
+      </div>
+    </section>
+
+    <!-- VIEW 4: LICENSE MANAGEMENT (USER) -->
+    <section id="view-licenses" class="tab-view hidden">
+      <div class="section-bar">
+        <div>
+          <h2>License Management</h2>
+          <p class="muted">Bind an administrator-issued license key to this browser session or inspect your assigned desktop licenses.</p>
+        </div>
+      </div>
+
+      <div class="split-2">
+        <div class="panel">
+          <h3>Redeem / Bind License Key</h3>
+          <form id="redeem-license-form" class="stack-form">
+            <label class="field">
+              <span>Activation Key (PV-XXXXXX-XXXXXX-XXXXXX)</span>
+              <input id="redeem-key-input" type="password" required placeholder="PV-XXXXXX-XXXXXX-XXXXXX" />
+            </label>
+            <label class="field">
+              <span>Device Label</span>
+              <input id="redeem-label-input" type="text" value="Browser Workstation" />
+            </label>
+            <div class="row-gap">
+              <button type="submit" class="btn btn-primary">Redeem &amp; Validate</button>
+              <button id="btn-validate-session" type="button" class="btn btn-secondary">Re-Validate</button>
+              <button id="btn-deactivate-browser" type="button" class="btn btn-danger">Deactivate</button>
+            </div>
+          </form>
+          <div id="redeem-status-box" class="subpanel">
+            <span class="muted">No browser activation session bound yet.</span>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head compact">
+            <h3>My Assigned Licenses</h3>
+            <button id="btn-refresh-my-lic" type="button" class="btn btn-secondary btn-sm">Refresh</button>
+          </div>
+          <div class="table-scroll">
+            <table class="saas-table">
+              <thead>
+                <tr>
+                  <th>Prefix</th>
+                  <th>Label</th>
+                  <th>Status</th>
+                  <th>Devices</th>
+                  <th>Expires</th>
+                </tr>
+              </thead>
+              <tbody id="my-licenses-body">
+                <tr><td colspan="5" class="empty-cell">No licenses assigned directly to your username.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 5: ADMIN CONSOLE (ADMIN ONLY) -->
+    <section id="view-admin" class="tab-view hidden">
+      <div class="section-bar">
+        <div>
+          <h2>Admin Console — User Access &amp; License Management</h2>
+          <p class="muted">Authoritative server-side control over PracticeVisionAI.exe &amp; PracticeVisionWeb.exe activation, users, and security audit logs.</p>
+        </div>
+        <button id="btn-admin-refresh-all" type="button" class="btn btn-primary btn-sm">Refresh Admin Console</button>
+      </div>
+
+      <!-- 8 Overview Cards -->
+      <div class="kpi-row kpi-4x2">
+        <div class="kpi-card"><span class="kpi-label">Registered Users</span><strong id="adm-total-users" class="kpi-value">0</strong></div>
+        <div class="kpi-card"><span class="kpi-label">Active Users</span><strong id="adm-active-users" class="kpi-value">0</strong></div>
+        <div class="kpi-card"><span class="kpi-label">Activated Devices</span><strong id="adm-devices" class="kpi-value">0</strong></div>
+        <div class="kpi-card"><span class="kpi-label">Active Licenses</span><strong id="adm-licenses" class="kpi-value">0</strong></div>
+        <div class="kpi-card"><span class="kpi-label">Total OCR Requests</span><strong id="adm-ocr" class="kpi-value">0</strong></div>
+        <div class="kpi-card"><span class="kpi-label">Total AI Requests</span><strong id="adm-ai" class="kpi-value">0</strong></div>
+        <div class="kpi-card"><span class="kpi-label">Total Tokens</span><strong id="adm-tokens" class="kpi-value">0</strong></div>
+        <div class="kpi-card"><span class="kpi-label">Est. Provider Cost</span><strong id="adm-cost" class="kpi-value">$0.000000</strong></div>
+      </div>
+
+      <!-- Admin Analytics Charts -->
+      <div class="split-2">
+        <div class="panel">
+          <div class="panel-head compact"><h3>Platform Daily Activity</h3></div>
+          <div id="chart-admin-daily" class="chart-host"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head compact"><h3>Platform Provider Breakdown</h3></div>
+          <div id="chart-admin-providers" class="bar-list"></div>
+        </div>
+      </div>
+
+      <!-- Create License Form -->
+      <div class="panel">
+        <div class="panel-head compact"><h3>Issue New Activation License</h3></div>
+        <form id="admin-issue-form" class="row-wrap">
+          <label class="field grow">
+            <span>Label</span>
+            <input id="admin-lic-label" type="text" required value="Standard Workstation License" />
+          </label>
+          <label class="field">
+            <span>Duration (Days)</span>
+            <input id="admin-lic-days" type="number" min="1" max="3650" value="90" />
+          </label>
+          <label class="field">
+            <span>Max Devices</span>
+            <input id="admin-lic-devices" type="number" min="1" max="500" value="2" />
+          </label>
+          <label class="field">
+            <span>Initial Status</span>
+            <select id="admin-lic-status">
+              <option value="active">Active</option>
+              <option value="suspended">Suspended</option>
+            </select>
+          </label>
+          <label class="field grow">
+            <span>Assign User (Optional)</span>
+            <input id="admin-lic-user" type="text" placeholder="username" />
+          </label>
+          <label class="field grow">
+            <span>Internal Notes</span>
+            <input id="admin-lic-notes" type="text" placeholder="Cohort / hardware notes" />
+          </label>
+          <div class="field align-end">
+            <button type="submit" class="btn btn-primary">Generate Key</button>
+          </div>
+        </form>
+        <div id="admin-issued-banner" class="banner banner-ok hidden"></div>
+      </div>
+
+      <!-- Admin Licenses Table -->
+      <div class="panel">
+        <div class="panel-head compact">
+          <h3>Licenses</h3>
+          <div class="row-gap wrap">
+            <input id="adm-lic-search" type="search" class="inline-input" placeholder="Search user, ID, prefix…" />
+            <select id="adm-lic-filter" class="inline-input">
+              <option value="">All Statuses</option>
+              <option value="active">Active</option>
+              <option value="unused">Unused</option>
+              <option value="suspended">Suspended</option>
+              <option value="expired">Expired</option>
+              <option value="revoked">Revoked</option>
+            </select>
+            <button id="btn-adm-lic-search" type="button" class="btn btn-secondary btn-sm">Filter</button>
+          </div>
+        </div>
+        <div class="table-scroll">
+          <table class="saas-table">
+            <thead>
+              <tr>
+                <th>Prefix / ID</th>
+                <th>Label &amp; User</th>
+                <th>Status</th>
+                <th>Devices</th>
+                <th>Last Validated</th>
+                <th>Expires</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="admin-licenses-body">
+              <tr><td colspan="7" class="empty-cell">No licenses found.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div id="admin-lic-detail-box" class="subpanel hidden"></div>
+      </div>
+
+      <!-- Admin Users Table -->
+      <div class="panel">
+        <div class="panel-head compact">
+          <h3>User Directory</h3>
+          <div class="row-gap wrap">
+            <input id="adm-user-search" type="search" class="inline-input" placeholder="Search username, email, ID…" />
+            <select id="adm-user-role" class="inline-input">
+              <option value="">All Roles</option>
+              <option value="user">USER</option>
+              <option value="admin">ADMIN</option>
+            </select>
+            <button id="btn-adm-user-search" type="button" class="btn btn-secondary btn-sm">Filter</button>
+          </div>
+        </div>
+        <div class="table-scroll">
+          <table class="saas-table">
+            <thead>
+              <tr>
+                <th>User</th>
+                <th>Role</th>
+                <th>Account</th>
+                <th>License &amp; Devices</th>
+                <th>Usage</th>
+                <th>Last Active / Joined</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="admin-users-body">
+              <tr><td colspan="7" class="empty-cell">No users loaded.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Admin Audit Log -->
+      <div class="panel">
+        <div class="panel-head compact">
+          <h3>Security &amp; Activation Audit Log</h3>
+          <select id="adm-audit-filter" class="inline-input">
+            <option value="">All Events</option>
+            <option value="issued">Issued</option>
+            <option value="activated">Activated</option>
+            <option value="validated">Validated</option>
+            <option value="validation_failed">Validation Failed</option>
+            <option value="revoked">Revoked</option>
+            <option value="renewed">Renewed</option>
+            <option value="suspended">Suspended</option>
+            <option value="restored">Restored</option>
+            <option value="user_suspended">User Suspended</option>
+            <option value="user_restored">User Restored</option>
+            <option value="device_reset">Device Reset</option>
+            <option value="admin_login">Admin Login</option>
+            <option value="admin_auth_denied">Admin Denied</option>
+          </select>
+        </div>
+        <div class="table-scroll">
+          <table class="saas-table">
+            <thead>
+              <tr>
+                <th>Timestamp</th>
+                <th>Action</th>
+                <th>Result</th>
+                <th>Actor / Device</th>
+                <th>Target</th>
+                <th>Details</th>
+              </tr>
+            </thead>
+            <tbody id="admin-audit-body">
+              <tr><td colspan="6" class="empty-cell">No audit events recorded yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
