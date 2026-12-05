@@ -1,8 +1,10 @@
 # -*- mode: python ; coding: utf-8 -*-
 """PyInstaller spec for PracticeVision AI Web Dashboard + Local API executable."""
 
+import os
 from pathlib import Path
 
+ONEFILE = os.environ.get("PV_ONEFILE", "0") == "1"
 ROOT = Path(SPECPATH).resolve().parent
 ICON_PATH = ROOT / "packaging" / "assets" / "practicevision.ico"
 VERSION_FILE = ROOT / "packaging" / "version_info.txt"
@@ -56,26 +58,45 @@ a = Analysis(
 
 pyz = PYZ(a.pure)
 
-exe = EXE(
-    pyz,
-    a.scripts,
-    [],
-    exclude_binaries=True,
-    name="PracticeVisionWeb",
-    debug=False,
-    bootloader_ignore_signals=False,
-    strip=False,
-    upx=False,
-    console=True,
-    icon=str(ICON_PATH) if ICON_PATH.exists() else None,
-    version=str(VERSION_FILE) if VERSION_FILE.exists() else None,
-)
+if ONEFILE:
+    exe = EXE(
+        pyz,
+        a.scripts,
+        a.binaries,
+        a.datas,
+        [],
+        name="PracticeVisionWeb-Standalone",
+        debug=False,
+        bootloader_ignore_signals=False,
+        strip=False,
+        upx=False,
+        upx_exclude=[],
+        runtime_tmpdir=None,
+        console=True,
+        icon=str(ICON_PATH) if ICON_PATH.exists() else None,
+        version=str(VERSION_FILE) if VERSION_FILE.exists() else None,
+    )
+else:
+    exe = EXE(
+        pyz,
+        a.scripts,
+        [],
+        exclude_binaries=True,
+        name="PracticeVisionWeb",
+        debug=False,
+        bootloader_ignore_signals=False,
+        strip=False,
+        upx=False,
+        console=True,
+        icon=str(ICON_PATH) if ICON_PATH.exists() else None,
+        version=str(VERSION_FILE) if VERSION_FILE.exists() else None,
+    )
 
-coll = COLLECT(
-    exe,
-    a.binaries,
-    a.datas,
-    strip=False,
-    upx=False,
-    name="PracticeVisionWeb",
-)
+    coll = COLLECT(
+        exe,
+        a.binaries,
+        a.datas,
+        strip=False,
+        upx=False,
+        name="PracticeVisionWeb",
+    )

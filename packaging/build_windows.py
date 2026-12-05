@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import platform
 import re
 import subprocess
@@ -114,6 +115,8 @@ def write_release_manifest(dist_dir: Path, *, build_target: str = "all") -> Path
     candidates = [
         dist_dir / "PracticeVisionAI" / "PracticeVisionAI.exe",
         dist_dir / "PracticeVisionWeb" / "PracticeVisionWeb.exe",
+        dist_dir / "PracticeVisionAI-Standalone.exe",
+        dist_dir / "PracticeVisionWeb-Standalone.exe",
     ]
     artifacts: list[dict[str, object]] = []
     checksum_lines: list[str] = []
@@ -180,7 +183,7 @@ def verify_release_artifacts(dist_dir: Path) -> bool:
     return True
 
 
-def build_spec(spec_path: Path) -> int:
+def build_spec(spec_path: Path, *, onefile: bool = False) -> int:
     """Build a single PyInstaller spec relative to the project root."""
     cmd = [
         sys.executable,
@@ -190,8 +193,10 @@ def build_spec(spec_path: Path) -> int:
         "--clean",
         str(spec_path),
     ]
-    print("Running:", " ".join(cmd))
-    return subprocess.call(cmd, cwd=str(ROOT))  # noqa: S603
+    env = os.environ.copy()
+    env["PV_ONEFILE"] = "1" if onefile else "0"
+    print("Running:", " ".join(cmd), f"(onefile={onefile})")
+    return subprocess.call(cmd, cwd=str(ROOT), env=env)  # noqa: S603
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -203,6 +208,11 @@ def main(argv: list[str] | None = None) -> int:
         choices=("all", "desktop", "web"),
         default="all",
         help="Which executable bundle to build (default: all).",
+    )
+    parser.add_argument(
+        "--onefile",
+        action="store_true",
+        help="Build single-file standalone executables instead of --onedir bundles.",
     )
     parser.add_argument(
         "--verify-only",
@@ -220,7 +230,7 @@ def main(argv: list[str] | None = None) -> int:
 
     selected = list(TARGETS.values()) if args.target == "all" else [TARGETS[args.target]]
     for spec in selected:
-        rc = build_spec(spec)
+        rc = build_spec(spec, onefile=args.onefile)
         if rc != 0:
             return rc
 
